@@ -1,0 +1,3 @@
+Hosting-Platform - https://your-hosting-link.example.com/your-app
+
+(Replace with actual host and link after deployment)

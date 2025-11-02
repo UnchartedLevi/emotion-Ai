@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Emotion Detection Demo</title>
+    <link rel="stylesheet" href="/static/style.css">
+  </head>
+  <body>
+    <div class="container">
+      <h1>Emotion Detection</h1>
+
+      <section class="upload">
+        <h2>Upload image</h2>
+        <form id="upload-form">
+          <input type="text" id="name-upload" placeholder="Your name (optional)" />
+          <input type="file" id="image-input" accept="image/*" />
+          <button type="submit">Predict</button>
+        </form>
+        <div id="upload-result" class="result"></div>
+      </section>
+
+      <section class="webcam">
+        <h2>Live webcam</h2>
+        <input type="text" id="name-frame" placeholder="Your name (optional)" />
+        <video id="video" autoplay playsinline width="320" height="240"></video>
+        <canvas id="canvas" width="320" height="240" style="display:none"></canvas>
+        <div class="controls">
+          <button id="start-btn">Start</button>
+          <button id="capture-btn">Capture & Predict</button>
+        </div>
+        <div id="frame-result" class="result"></div>
+      </section>
+
+      <section class="submissions">
+        <h2>Recent Submissions</h2>
+        <button id="refresh-sub">Refresh</button>
+        <ul id="subs-list"></ul>
+      </section>
+
+    </div>
+
+    <script>
+      // Upload form
+      const uploadForm = document.getElementById('upload-form');
+      const imageInput = document.getElementById('image-input');
+      uploadForm.addEventListener('submit', async (e)=>{
+        e.preventDefault();
+        const file = imageInput.files[0];
+        if(!file) { alert('Pick an image'); return; }
+        const form = new FormData();
+        form.append('image', file);
+        form.append('name', document.getElementById('name-upload').value);
+        const res = await fetch('/predict-image', { method: 'POST', body: form });
+        const j = await res.json();
+        document.getElementById('upload-result').innerText = j.success ? `Prediction: ${j.label} (${(j.confidence*100).toFixed(1)}%)` : `Error: ${j.error}`;
+      });
+
+      // Webcam
+      const video = document.getElementById('video');
+      const canvas = document.getElementById('canvas');
+      let stream = null;
+      document.getElementById('start-btn').addEventListener('click', async ()=>{
+        if(stream) { stream.getTracks().forEach(t=>t.stop()); stream = null; video.srcObject = null; return; }
+        try{
+          stream = await navigator.mediaDevices.getUserMedia({video:true, audio:false});
+          video.srcObject = stream;
+        }catch(e){ alert('Could not open webcam: '+e); }
+      });
+
+      document.getElementById('capture-btn').addEventListener('click', async ()=>{
+        if(!stream){ alert('Start webcam first'); return; }
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const data = canvas.toDataURL('image/jpeg');
+        const payload = { image: data, name: document.getElementById('name-frame').value };
+        const res = await fetch('/predict-frame', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+        const j = await res.json();
+        document.getElementById('frame-result').innerText = j.success ? `Prediction: ${j.label} (${(j.confidence*100).toFixed(1)}%)` : `Error: ${j.error}`;
+      });
+
+      // Submissions
+      async function refreshSubs(){
+        const res = await fetch('/submissions');
+        const j = await res.json();
+        const ul = document.getElementById('subs-list');
+        ul.innerHTML = '';
+        j.submissions.forEach(s=>{
+          const li = document.createElement('li');
+          li.innerText = `${s.timestamp} — ${s.name || 'anonymous'} — ${s.input_type} — ${s.prediction}`;
+          ul.appendChild(li);
+        });
+      }
+      document.getElementById('refresh-sub').addEventListener('click', refreshSubs);
+      refreshSubs();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "model": "placeholder",
+  "description": "This is a placeholder file. Run `python model.py` to train a real model and save as STUDENT_EMOTION_MODEL.h5",
+  "created": "2025-11-02T00:00:00Z",
+  "notes": "Replace with your trained Keras .h5 model file. The app expects STUDENT_EMOTION_MODEL.h5 next to app.py for real predictions."
+}

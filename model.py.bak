@@ -1,0 +1,88 @@
+"""
+Training script for the emotion detection model.
+
+This script contains a ready-to-run template to train a Keras model on FER2013 or your own dataset.
+It will save a model file named: STUDENT_EMOTION_MODEL.h5 in the project root after training.
+
+How to use (high level):
+- Prepare a dataset of grayscale faces 48x48 or adapt image preprocessing in `load_data()`.
+- Install dependencies from requirements.txt
+- Run: python model.py --epochs 30 --batch-size 64
+
+Note: This file will not automatically download FER2013. You must provide data or modify the loader.
+"""
+
+import os
+import argparse
+
+try:
+    import numpy as np
+    from tensorflow.keras.models import Sequential
+    from tensorflow.keras.layers import Conv2D, MaxPooling2D, Flatten, Dense, Dropout, BatchNormalization
+    from tensorflow.keras.optimizers import Adam
+    from tensorflow.keras.utils import to_categorical
+    from tensorflow.keras.callbacks import ModelCheckpoint, EarlyStopping
+    TF_OK = True
+except Exception as e:
+    print('TensorFlow/Keras not available:', e)
+    TF_OK = False
+
+MODEL_OUT = 'STUDENT_EMOTION_MODEL.h5'
+EMOTIONS = ['angry', 'disgust', 'fear', 'happy', 'sad', 'surprise', 'neutral']
+
+def build_model(input_shape=(48,48,1), num_classes=7):
+    model = Sequential()
+    model.add(Conv2D(32, (3,3), activation='relu', input_shape=input_shape))
+    model.add(BatchNormalization())
+    model.add(MaxPooling2D((2,2)))
+
+    model.add(Conv2D(64, (3,3), activation='relu'))
+    model.add(BatchNormalization())
+    model.add(MaxPooling2D((2,2)))
+
+    model.add(Conv2D(128, (3,3), activation='relu'))
+    model.add(BatchNormalization())
+    model.add(MaxPooling2D((2,2)))
+
+    model.add(Flatten())
+    model.add(Dense(128, activation='relu'))
+    model.add(Dropout(0.5))
+    model.add(Dense(num_classes, activation='softmax'))
+
+    model.compile(optimizer=Adam(learning_rate=1e-4), loss='categorical_crossentropy', metrics=['accuracy'])
+    return model
+
+def load_data(path):
+    # Placeholder loader: the user should replace this with code to load FER2013 or their dataset.
+    # For quick tests, this can create random data (not useful for real predictions).
+    x_train = np.random.rand(200,48,48,1).astype('float32')
+    y_train = to_categorical(np.random.randint(0,7,200), num_classes=7)
+    x_val = np.random.rand(50,48,48,1).astype('float32')
+    y_val = to_categorical(np.random.randint(0,7,50), num_classes=7)
+    return (x_train, y_train), (x_val, y_val)
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Train emotion detection model')
+    parser.add_argument('--epochs', type=int, default=10)
+    parser.add_argument('--batch-size', type=int, default=32)
+    parser.add_argument('--out', type=str, default=MODEL_OUT)
+    args = parser.parse_args()
+
+    if not TF_OK:
+        print('TensorFlow/Keras not available. Install requirements and try again.')
+        return
+
+    (x_train, y_train), (x_val, y_val) = load_data(None)
+    model = build_model(input_shape=(48,48,1), num_classes=len(EMOTIONS))
+
+    callbacks = [
+        ModelCheckpoint(args.out, save_best_only=True, monitor='val_accuracy', mode='max'),
+        EarlyStopping(monitor='val_accuracy', patience=6, mode='max', restore_best_weights=True)
+    ]
+
+    model.fit(x_train, y_train, validation_data=(x_val, y_val), epochs=args.epochs, batch_size=args.batch_size, callbacks=callbacks)
+    print('Training finished. Best model saved to', args.out)
+
+if __name__ == '__main__':
+    main()
